@@ -31,7 +31,8 @@ The tool only reads data from Stripe. A standard secret key (`sk_...` / `rk_...`
 | Stripe resource | Permission ID | Used for |
 |---|---|---|
 | Balance transactions | `balance_read` | Listing the period's transactions and fees |
-| Charges | `charge_read` | The expanded `source` of each balance transaction (customer, billing details, payment intent) |
+| Balance transaction sources | `balance_transaction_source_read` | Expanding `source` on each balance transaction (the charge behind it: customer, billing details, payment intent) |
+| Charges | `charge_read` | The charge object itself when read via `/v1/charges` |
 | Customers | `customer_read` | Email, address, tax exemption and VAT numbers (`tax_ids` included) |
 | Invoices | `invoice_read` | Billing address printed on the invoice, tax amounts, customer tax IDs — also covers invoice payments (`/v1/invoice_payments`), used to link a payment intent to its invoice |
 | Tax rates | `tax_rate_read` | Country of the VAT rate applied on the invoice |
