@@ -41,13 +41,13 @@ No Write permission is needed anywhere.
 
 ### Running with Docker
 
-If you don't want to install Python and uv on the host (e.g. on an immutable distro), build the image once — it bundles Python 3.15 and uv from the official `ghcr.io/astral-sh/uv` image. All variants below pass the CLI arguments straight through after the image name, and mount the project directory as `/data` so that `.env`, the `.cache/` directory and the exported reports land on the host instead of inside the container. `podman` works identically in place of `docker`.
+If you don't want to install Python and uv on the host (e.g. on an immutable distro), build the image once — it bundles Python 3.15 and uv from the official `ghcr.io/astral-sh/uv` image. All variants below pass the CLI arguments straight through after the image name, mount the host `./data/` directory as `/data` so that the `.cache/` directory and the exported reports land on the host instead of inside the container, and run as your host user (`--user`/UID/GID) so the mounted directory is writable. `podman` works identically in place of `docker`.
 
 | Way | Commands |
 |---|---|
-| Raw docker | `docker build -t lavender-report .` then `docker run --rm -it --env-file .env -v "$PWD:/data" -w /data lavender-report --country FR --year 2025 --month 5 --export csv` |
-| Compose (`compose.yaml`) | `docker compose build` then `docker compose run --rm lavender-report --country FR --year 2025 --month 5 --export csv` |
-| Make helpers | `make build` then `make report ARGS="--country FR --year 2025 --month 5 --export csv"` (default `docker`; `COMPOSE_BIN=podman` for podman) |
+| Raw docker | `docker build -t lavender-report .` then `mkdir -p data && docker run --rm -it --user "$(id -u):$(id -g)" --env-file .env -v "$PWD/data:/data" -w /data lavender-report --country FR --year 2025 --month 5 --export csv` |
+| Compose (`compose.yaml`) | `mkdir -p data && docker compose build` then `docker compose run --rm lavender-report --country FR --year 2025 --month 5 --export csv` |
+| Make helpers | `make build` then `make report ARGS="--country FR --year 2025 --month 5 --export csv"` (via compose) or `make run ARGS="..."` (raw run, no compose). Default `docker`, `COMPOSE_BIN=podman` for podman. With docker the container runs as your UID/GID; with rootless podman the Makefile adds `--userns=keep-id` (and `compose.podman.yaml` runs the service as container root, which is your user in rootless podman) so the mounted dir is writable |
 
 ## Usage
 

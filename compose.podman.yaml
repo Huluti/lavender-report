@@ -1,0 +1,9 @@
+# Podman override, layered on top of compose.yaml when COMPOSE_BIN=podman
+# (see the COMPOSE_FILES wildcard in the Makefile).
+# Rootless podman maps the container root to the host user, so running as
+# container root lets the container write the mounted project dir while the
+# files stay owned by you on the host. With docker this would create
+# root-owned files, hence the separate override.
+services:
+  lavender-report:
+    user: "0:0"

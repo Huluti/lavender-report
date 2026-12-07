@@ -8,6 +8,9 @@ services:
     image: lavender-report:latest
     env_file: .env
     volumes:
-      # Reports, debug logs, .env and the .cache/ directory land here on the host
-      - .:/data
+      # Reports, debug logs and the .cache/ directory land in ./data on the host
+      - ./data:/data
     working_dir: /data
+    # Run as the host user so the mounted project dir is writable
+    # (the Makefile exports UID/GID; set them manually otherwise)
+    user: "${UID:-1000}:${GID:-1000}"

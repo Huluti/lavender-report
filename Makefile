@@ -20,19 +20,36 @@ agent:
 
 ## Container helpers for the report tool: works with docker or podman.
 ## Usage: make build
-##        make report ARGS="--country FR --year 2025 --month 5 --export csv"
+##        make report ARGS="--country FR --year 2025 --month 5 --export csv"   (via compose)
+##        make run    ARGS="--country FR --year 2025 --month 5 --export csv"   (raw run, no compose)
 ## Override the container tool with COMPOSE_BIN=podman; an optional
 ## compose.<tool>.yaml (e.g. compose.podman.yaml) is layered on top.
 COMPOSE_BIN ?= docker
 DOCKER_ENV_FILE ?= .env
+IMAGE ?= lavender-report:latest
+# Exported so compose.yaml can run the container as the host user;
+# also used by the raw `run` target below via --user
+export UID := $(shell id -u)
+export GID := $(shell id -g)
 COMPOSE_FILES = -f compose.yaml $(wildcard compose.$(COMPOSE_BIN).yaml)
 COMPOSE_CMD = $(COMPOSE_BIN) compose --env-file $(DOCKER_ENV_FILE) $(COMPOSE_FILES)
 ARGS ?=
+# Rootless podman maps container uids through a subordinate range, so --user
+# alone is not enough there: keep-id maps the host user to the same uid.
+USERNS_KEEP_ID = $(if $(filter podman,$(COMPOSE_BIN)),--userns=keep-id,)
 
 build:
 	$(COMPOSE_CMD) build
 
 report:
+	@mkdir -p $(CURDIR)/data
 	$(COMPOSE_CMD) run --rm lavender-report $(ARGS)
 
-.PHONY: agent build report
+run:
+	@mkdir -p $(CURDIR)/data
+	$(COMPOSE_BIN) run --rm -it --user $(UID):$(GID) $(USERNS_KEEP_ID) \
+		--env-file $(DOCKER_ENV_FILE) \
+		-v $(CURDIR)/data:/data -w /data \
+		$(IMAGE) $(ARGS)
+
+.PHONY: agent build report run

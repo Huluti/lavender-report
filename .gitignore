@@ -6,3 +6,4 @@ debug_*
 *.csv
 *.html
 .ruff_cache/
+data/

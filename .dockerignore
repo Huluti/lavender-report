@@ -5,3 +5,4 @@ __pycache__
 *.pyc
 debug_*.txt
 lavender_report_*
+data

@@ -21,4 +21,8 @@ RUN useradd --create-home --uid 1000 lavender \
 USER lavender
 WORKDIR /data
 
+# When the container is run as the host user's uid (see compose.yaml), HOME
+# may not resolve to a writable directory; point uv's cache and HOME at /tmp.
+ENV HOME=/tmp UV_CACHE_DIR=/tmp/uv-cache
+
 ENTRYPOINT ["uv", "run", "--project", "/app", "--no-sync", "/app/main.py"]
