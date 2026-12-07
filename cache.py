@@ -8,7 +8,11 @@ emails, VAT numbers) must stay inside .cache/, which is gitignored.
 import json
 import os
 
-CACHE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache")
+# Anchored to the working directory, not the script dir: when running in the
+# Docker image the script lives in /app (read-only) but the cwd is the mounted
+# project directory, so the cache lands on the host. Locally both are the repo
+# root, so nothing changes.
+CACHE_DIR = ".cache"
 
 
 def load(name, version):
