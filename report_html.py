@@ -226,8 +226,9 @@ def _warnings_box(warned, format_date, format_amount):
 
 
 def generate_html_report(
-    transactions_in_country, transactions_in_eu_with_vat, transactions_in_eu_without_vat,
-    transactions_outside_eu, transactions_unknown_country, transactions_refunds,
+    transactions_in_country, transactions_eu_b2c_domestic_vat, transactions_in_eu_with_vat,
+    transactions_in_eu_without_vat, transactions_outside_eu, transactions_unknown_country,
+    transactions_refunds,
     arg_country, start_date, end_date, arg_currency, format_amount, format_date, ht_amount,
     convert, currency_stats, rates, manual_rates, generated_at
 ):
@@ -236,8 +237,8 @@ def generate_html_report(
     currencies = sorted(currency_stats.keys())
 
     all_categorized = (
-        transactions_in_country + transactions_in_eu_with_vat + transactions_in_eu_without_vat +
-        transactions_outside_eu + transactions_unknown_country
+        transactions_in_country + transactions_eu_b2c_domestic_vat + transactions_in_eu_with_vat +
+        transactions_in_eu_without_vat + transactions_outside_eu + transactions_unknown_country
     )
 
     # Per-currency filtered category lists
@@ -300,6 +301,8 @@ def generate_html_report(
         vat_cards += _card("Domestic B2C (HT)", _sum_converted(convert, [dict(t, amount=ht_amount(t)) for t in transactions_in_country if not t['b2b']], 'amount', arg_currency, format_amount))
     if any(t['b2b'] for t in transactions_in_country):
         vat_cards += _card("Domestic B2B (HT)", _sum_converted(convert, [dict(t, amount=ht_amount(t)) for t in transactions_in_country if t['b2b']], 'amount', arg_currency, format_amount))
+    if transactions_eu_b2c_domestic_vat:
+        vat_cards += _card(f"Intra-EU B2C (with {arg_country} VAT)", _sum_converted(convert, transactions_eu_b2c_domestic_vat, 'amount', arg_currency, format_amount))
     if transactions_in_eu_with_vat:
         vat_cards += _card("Intra-EU (with VAT)", _sum_converted(convert, transactions_in_eu_with_vat, 'amount', arg_currency, format_amount))
     vat_cards += _card("Intra-EU (reverse-charged)", _sum_converted(convert, transactions_in_eu_without_vat, 'amount', arg_currency, format_amount))
@@ -308,11 +311,10 @@ def generate_html_report(
         vat_cards += _card("Unknown", _sum_converted(convert, transactions_unknown_country, 'amount', arg_currency, format_amount))
     overview_groups += _group(f"VAT categories (converted to {arg_currency})", vat_cards)
 
-    # French VAT declaration: all currencies converted to the default one
-    french_b2c_txns = [
-        t for t in transactions_in_country + transactions_in_eu_with_vat
-        if t["tax_country"] == arg_country and t["vat_applied"] and not t["b2b"]
-    ]
+    # French VAT declaration: all currencies converted to the default one.
+    # The "EU consumers, French VAT" box is the Intra-EU B2C category
+    # (EU-billed consumers charged domestic VAT).
+    french_b2c_txns = transactions_eu_b2c_domestic_vat
     french_cards = ""
     if french_b2c_txns:
         french_cards += _card("EU consumers, French VAT (HT)", _sum_converted(convert, [dict(t, amount=ht_amount(t)) for t in french_b2c_txns], 'amount', arg_currency, format_amount))
@@ -345,12 +347,13 @@ def generate_html_report(
 
         # VAT categories in native currency
         in_country = by_currency(transactions_in_country, currency)
+        eu_b2c_vat = by_currency(transactions_eu_b2c_domestic_vat, currency)
         eu_vat = by_currency(transactions_in_eu_with_vat, currency)
         eu_no_vat = by_currency(transactions_in_eu_without_vat, currency)
         outside_eu = by_currency(transactions_outside_eu, currency)
         unknown = by_currency(transactions_unknown_country, currency)
         cur_refunds = by_currency(transactions_refunds, currency)
-        cur_payments = in_country + eu_vat + eu_no_vat + outside_eu + unknown
+        cur_payments = in_country + eu_b2c_vat + eu_vat + eu_no_vat + outside_eu + unknown
 
         currency_groups = ""
         currency_groups += _group(
@@ -364,6 +367,8 @@ def generate_html_report(
             cur_vat_cards += _card("Domestic B2C (HT)", format_amount(sum(ht_amount(t) for t in in_country if not t['b2b']), currency))
         if any(t['b2b'] for t in in_country):
             cur_vat_cards += _card("Domestic B2B (HT)", format_amount(sum(ht_amount(t) for t in in_country if t['b2b']), currency))
+        if eu_b2c_vat:
+            cur_vat_cards += _card(f"Intra-EU B2C (with {arg_country} VAT)", format_amount(sum(t['amount'] for t in eu_b2c_vat), currency))
         if eu_vat:
             cur_vat_cards += _card("Intra-EU (with VAT)", format_amount(sum(t['amount'] for t in eu_vat), currency))
         cur_vat_cards += _card("Intra-EU (reverse-charged)", format_amount(sum(t['amount'] for t in eu_no_vat), currency))
@@ -374,10 +379,7 @@ def generate_html_report(
 
         # French VAT declaration for this currency (native amounts; these
         # feed the declaration after conversion at the official rate)
-        cur_french_b2c = [
-            t for t in in_country + eu_vat
-            if t["tax_country"] == arg_country and t["vat_applied"] and not t["b2b"]
-        ]
+        cur_french_b2c = eu_b2c_vat
         cur_french_cards = ""
         if cur_french_b2c:
             cur_french_cards += _card("EU consumers, French VAT (HT)", format_amount(sum(ht_amount(t) for t in cur_french_b2c), currency))
@@ -401,6 +403,10 @@ def generate_html_report(
         )
         tables += generate_category_section(
             [t for t in in_country if t['b2b']], f"Domestic B2B ({arg_country})",
+            format_amount, format_date, arg_currency, convert
+        )
+        tables += generate_category_section(
+            eu_b2c_vat, f"Intra-EU B2C transactions (with {arg_country} VAT, particulier UE avec TVA française)",
             format_amount, format_date, arg_currency, convert
         )
         tables += generate_category_section(

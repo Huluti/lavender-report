@@ -99,7 +99,7 @@ Converted amounts are computed and rounded to the cent **per transaction**, so t
 
 ### Classification and warnings
 
-The transaction country is resolved from the tax rate applied on the invoice, so the categories mirror what was actually charged and stay consistent with your invoicing. The billing country is taken from the address printed on the invoice, then from the saved customer address, and only as a last resort from the payment method's billing country (usually the card issuing country, which can mislead, e.g. a foreign-issued card); it is used as the classification fallback when the invoice carries no tax rate. The report flags, in the console summary and the CSV/HTML exports:
+The transaction country is resolved from the tax rate applied on the invoice, so the categories mirror what was actually charged and stay consistent with your invoicing. One split is made on top of that: B2C sales charged your domestic VAT but billed to another EU member state get their own category (Intra-EU B2C with domestic VAT), because the French VAT return reports them in a separate box ("particuliers UE avec TVA française") from domestic sales ("en France"). The billing country is taken from the address printed on the invoice, then from the saved customer address, and only as a last resort from the payment method's billing country (usually the card issuing country, which can mislead, e.g. a foreign-issued card); it is used as the classification fallback when the invoice carries no tax rate. The report flags, in the console summary and the CSV/HTML exports:
 
 - billing address country not matching the tax rate applied on the invoice (B2B only: for B2C consumers the supplier's-country VAT is the general rule, EU VAT Directive art. 45 / CGI art. 259 C, so a foreign billing address charged domestic VAT is normal)
 - VAT number prefix not matching the country
@@ -108,9 +108,11 @@ The transaction country is resolved from the tax rate applied on the invoice, so
 These are advisory: the categories still reflect your Stripe invoicing, but flagged rows should be reviewed before declaring VAT.
 
 This will generate a categorized report with the following sections:
-- Domestic
-- Intra-EU
+- Domestic (your company's country, split into B2C/B2B)
+- Intra-EU B2C with domestic VAT (EU-billed consumers charged your domestic VAT — the "particuliers UE avec TVA française" box of the French VAT return, kept separate from domestic sales even though the tax rate country is the same)
+- Intra-EU (with VAT / reverse-charged VAT)
 - Extra-EU
+- Unknown
 
 ### Examples
 

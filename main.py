@@ -137,6 +137,7 @@ debug_transactions = []
 
 # Transaction categories
 transactions_in_country = []
+transactions_eu_b2c_domestic_vat = []
 transactions_in_eu_with_vat = []
 transactions_in_eu_without_vat = []
 transactions_outside_eu = []
@@ -409,6 +410,7 @@ for balance_transaction in transactions:
         "currency": currency,
         "email": customer_email,
         "country": country,
+        "billing_country": billing_country,
         "vat_number": vat_number,
         "vat_applied": vat_applied,
         "tax_country": tax_rate_country,
@@ -418,9 +420,20 @@ for balance_transaction in transactions:
         "warnings": warnings,
     }
 
-    # Categorize transaction
+    # Categorize transaction. B2C sales charged the domestic country's VAT
+    # to customers billed in another EU member state form their own
+    # category: they are declared in their own box on the French VAT
+    # return ("particuliers UE avec TVA française"), separate from
+    # domestic sales ("en France"), even though the invoicing (and the
+    # tax rate country) is the same.
     if country == arg_country:
-        transactions_in_country.append(transaction_details)
+        if (
+            not is_b2b and vat_applied and billing_country
+            and billing_country in EU_COUNTRIES and billing_country != arg_country
+        ):
+            transactions_eu_b2c_domestic_vat.append(transaction_details)
+        else:
+            transactions_in_country.append(transaction_details)
     elif country in EU_COUNTRIES:
         if vat_applied:
             transactions_in_eu_with_vat.append(transaction_details)
@@ -444,8 +457,9 @@ if charge_details_dirty:
 # refunds or fees, plus the default currency itself
 currencies = sorted(
     {t['currency'] for t in (
-        transactions_in_country + transactions_in_eu_with_vat + transactions_in_eu_without_vat +
-        transactions_outside_eu + transactions_unknown_country + transactions_refunds
+        transactions_in_country + transactions_eu_b2c_domestic_vat + transactions_in_eu_with_vat +
+        transactions_in_eu_without_vat + transactions_outside_eu + transactions_unknown_country +
+        transactions_refunds
     )} |
     set(fees_by_currency) |
     set(payments_by_currency) | set(refunds_by_currency) |
@@ -565,8 +579,8 @@ for currency in currencies:
 # at the official rates
 combined_payments = converted_sum(
     [t for cat in (
-        transactions_in_country, transactions_in_eu_with_vat, transactions_in_eu_without_vat,
-        transactions_outside_eu, transactions_unknown_country
+        transactions_in_country, transactions_eu_b2c_domestic_vat, transactions_in_eu_with_vat,
+        transactions_in_eu_without_vat, transactions_outside_eu, transactions_unknown_country
     ) for t in cat]
 )
 combined_refunds = converted_sum(transactions_refunds)
@@ -581,15 +595,13 @@ if combined_payments is not None:
     if combined_fees is not None:
         print(f"  Total Stripe fees: {format_amount(combined_fees, arg_currency)}")
 
-# French VAT declaration: B2C sales charged French VAT (domestic and EU
-# consumers, mirroring the "particuliers UE avec TVA francaise" line) and
-# the domestic B2C/B2B split on HT bases. Figures are converted to the
-# default currency at the official monthly rates: foreign-currency sales
-# are declared converted, never in their original currency.
-french_b2c_txns = [
-    t for t in transactions_in_country + transactions_in_eu_with_vat
-    if t["tax_country"] == arg_country and t["vat_applied"] and not t["b2b"]
-]
+# French VAT declaration: the "particuliers UE avec TVA française" box
+# (EU-billed B2C consumers charged domestic VAT, in their own category
+# above) and the domestic B2C/B2B split on HT bases. Figures are
+# converted to the default currency at the official monthly rates:
+# foreign-currency sales are declared converted, never in their
+# original currency.
+french_b2c_txns = transactions_eu_b2c_domestic_vat
 french_b2c_ht_sum = converted_sum([
     {"amount": ht_amount(t), "currency": t["currency"]} for t in french_b2c_txns
 ])
@@ -617,8 +629,8 @@ if domestic_b2b_ht_sum is not None:
 
 # Classification warnings: possible mismatches to review before declaring
 all_categorized_transactions = (
-    transactions_in_country + transactions_in_eu_with_vat + transactions_in_eu_without_vat +
-    transactions_outside_eu + transactions_unknown_country
+    transactions_in_country + transactions_eu_b2c_domestic_vat + transactions_in_eu_with_vat +
+    transactions_in_eu_without_vat + transactions_outside_eu + transactions_unknown_country
 )
 warned_transactions = [t for t in all_categorized_transactions if t["warnings"]]
 if warned_transactions:
@@ -680,8 +692,9 @@ if export_format:
     
     if export_format == 'csv':
         csv_data = generate_csv_report(
-            transactions_in_country, transactions_in_eu_with_vat, transactions_in_eu_without_vat,
-            transactions_outside_eu, transactions_unknown_country, transactions_refunds,
+            transactions_in_country, transactions_eu_b2c_domestic_vat, transactions_in_eu_with_vat,
+            transactions_in_eu_without_vat, transactions_outside_eu, transactions_unknown_country,
+            transactions_refunds,
             arg_country, arg_currency, format_date, convert, currency_stats, rates, start_date, set(fx_overrides),
             generated_at.strftime('%Y-%m-%d %H:%M:%S')
         )
@@ -692,8 +705,9 @@ if export_format:
     
     elif export_format == 'html':
         html_content = generate_html_report(
-            transactions_in_country, transactions_in_eu_with_vat, transactions_in_eu_without_vat,
-            transactions_outside_eu, transactions_unknown_country, transactions_refunds,
+            transactions_in_country, transactions_eu_b2c_domestic_vat, transactions_in_eu_with_vat,
+            transactions_in_eu_without_vat, transactions_outside_eu, transactions_unknown_country,
+            transactions_refunds,
             arg_country, start_date, end_date, arg_currency, format_amount, format_date, ht_amount,
             convert, currency_stats, rates, set(fx_overrides),
             generated_at.strftime('%Y-%m-%d %H:%M:%S')
@@ -706,6 +720,7 @@ if export_format:
 # Payments
 print_transaction_details([t for t in transactions_in_country if not t['b2b']], "Domestic B2C transactions (your company's country)")
 print_transaction_details([t for t in transactions_in_country if t['b2b']], "Domestic B2B transactions (your company's country)")
+print_transaction_details(transactions_eu_b2c_domestic_vat, f"EU B2C transactions with {arg_country} VAT (particuliers UE avec TVA {arg_country})")
 print_transaction_details(transactions_in_eu_with_vat, "Intra-EU transactions (with VAT)")
 print_transaction_details(transactions_in_eu_without_vat, "Intra-EU transactions (with reverse-charged VAT)")
 print_transaction_details(transactions_outside_eu, "Extra-EU transactions")

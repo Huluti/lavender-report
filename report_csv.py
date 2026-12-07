@@ -27,8 +27,9 @@ def _rate_lines(rates, arg_currency, rate_date, manual_rates):
 
 
 def generate_csv_report(
-    transactions_in_country, transactions_in_eu_with_vat, transactions_in_eu_without_vat,
-    transactions_outside_eu, transactions_unknown_country, transactions_refunds,
+    transactions_in_country, transactions_eu_b2c_domestic_vat, transactions_in_eu_with_vat,
+    transactions_in_eu_without_vat, transactions_outside_eu, transactions_unknown_country,
+    transactions_refunds,
     arg_country, arg_currency, format_date, convert, currency_stats, rates, rate_date, manual_rates,
     generated_at
 ):
@@ -104,6 +105,7 @@ def generate_csv_report(
 
     categories = [
         (transactions_in_country, f"Domestic ({arg_country})"),
+        (transactions_eu_b2c_domestic_vat, f"Intra-EU B2C (with {arg_country} VAT)"),
         (transactions_in_eu_with_vat, "Intra-EU (with VAT)"),
         (transactions_in_eu_without_vat, "Intra-EU (reverse-charged VAT)"),
         (transactions_outside_eu, "Extra-EU"),
@@ -149,8 +151,8 @@ def generate_csv_report(
     # fees cover fee-only balance transactions too and are converted
     # per currency
     all_transactions = (
-        transactions_in_country + transactions_in_eu_with_vat + transactions_in_eu_without_vat +
-        transactions_outside_eu + transactions_unknown_country
+        transactions_in_country + transactions_eu_b2c_domestic_vat + transactions_in_eu_with_vat +
+        transactions_in_eu_without_vat + transactions_outside_eu + transactions_unknown_country
     )
     output.append([f"Combined Total Payments (converted to {arg_currency})", _sum_converted_txs(convert, all_transactions)])
     output.append([f"Combined Total Refunds (converted to {arg_currency})", _sum_converted_txs(convert, transactions_refunds)])
@@ -159,8 +161,8 @@ def generate_csv_report(
 
     # Classification warnings
     warned = [t for t in (
-        transactions_in_country + transactions_in_eu_with_vat + transactions_in_eu_without_vat +
-        transactions_outside_eu + transactions_unknown_country
+        transactions_in_country + transactions_eu_b2c_domestic_vat + transactions_in_eu_with_vat +
+        transactions_in_eu_without_vat + transactions_outside_eu + transactions_unknown_country
     ) if t["warnings"]]
     if warned:
         output.append([])
