@@ -101,7 +101,7 @@ Converted amounts are computed and rounded to the cent **per transaction**, so t
 
 The transaction country is resolved from the tax rate applied on the invoice, so the categories mirror what was actually charged and stay consistent with your invoicing. The billing country is taken from the address printed on the invoice, then from the saved customer address, and only as a last resort from the payment method's billing country (usually the card issuing country, which can mislead, e.g. a foreign-issued card); it is used as the classification fallback when the invoice carries no tax rate. The report flags, in the console summary and the CSV/HTML exports:
 
-- billing address country not matching the tax rate applied on the invoice
+- billing address country not matching the tax rate applied on the invoice (B2B only: for B2C consumers the supplier's-country VAT is the general rule, EU VAT Directive art. 45 / CGI art. 259 C, so a foreign billing address charged domestic VAT is normal)
 - VAT number prefix not matching the country
 - reverse-charged EU sales without a customer VAT number
 

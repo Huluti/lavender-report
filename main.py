@@ -365,19 +365,6 @@ for balance_transaction in transactions:
     elif billing_country:
         country = billing_country
 
-    # Classification warnings: signals that may contradict the category
-    warnings = []
-    if billing_country and tax_rate_country and billing_country != tax_rate_country:
-        warnings.append(
-            f"Billing address country {billing_country} does not match tax rate country {tax_rate_country}"
-        )
-    if vat_number != "Not available":
-        vat_prefix = re.match(r"([A-Za-z]{2})", vat_number)
-        if vat_prefix and vat_prefix.group(1).upper() != country:
-            warnings.append(f"VAT number prefix {vat_prefix.group(1).upper()} does not match country {country}")
-    if country in EU_COUNTRIES and not vat_applied and vat_number == "Not available":
-        warnings.append("Reverse-charged EU sale without a customer VAT number")
-
     # B2B detection: a VAT number is only one signal, and extra-EU businesses
     # never have one. A transaction is B2B when any of these hold:
     # - an EU VAT number is present on the invoice
@@ -393,6 +380,26 @@ for balance_transaction in transactions:
         or tax_exempt in ("exempt", "reverse")
         or (country in EU_COUNTRIES and country != arg_country and not vat_applied)
     )
+
+    # Classification warnings: signals that may contradict the category
+    warnings = []
+    # For B2B, VAT is reverse-charged to the customer's country, so a tax
+    # rate from another country is anomalous and worth flagging. For B2C
+    # the general rule taxes services where the supplier is established
+    # (EU VAT Directive art. 45 / CGI art. 259 C), so a foreign billing
+    # address with domestic VAT applied is the normal case, not a
+    # mismatch (only distance-sold goods and e-services are taxed in the
+    # consumer's country, and the invoice does not tell them apart).
+    if is_b2b and billing_country and tax_rate_country and billing_country != tax_rate_country:
+        warnings.append(
+            f"Billing address country {billing_country} does not match tax rate country {tax_rate_country}"
+        )
+    if vat_number != "Not available":
+        vat_prefix = re.match(r"([A-Za-z]{2})", vat_number)
+        if vat_prefix and vat_prefix.group(1).upper() != country:
+            warnings.append(f"VAT number prefix {vat_prefix.group(1).upper()} does not match country {country}")
+    if country in EU_COUNTRIES and not vat_applied and vat_number == "Not available":
+        warnings.append("Reverse-charged EU sale without a customer VAT number")
 
     # Transaction details dictionary
     transaction_details = {
