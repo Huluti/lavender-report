@@ -1,0 +1,13 @@
+# Convenience wrapper around the Dockerfile.
+# Usage:
+#   docker compose build
+#   docker compose run --rm lavender-report --country FR --year 2025 --month 5 --export csv
+services:
+  lavender-report:
+    build: .
+    image: lavender-report:latest
+    env_file: .env
+    volumes:
+      # Reports, debug logs, .env and the .cache/ directory land here on the host
+      - .:/data
+    working_dir: /data

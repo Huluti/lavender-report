@@ -13,7 +13,7 @@
 - Export reports to CSV or HTML format
 
 ## Requirements
-- Python 3.x
+- Python 3.14 or newer (developed and containerized on 3.15)
 - uv
 
 ## Configuration
@@ -23,6 +23,30 @@ Create a `.env` file in the root directory with the following content:
 ```
 STRIPE_SECRET_KEY=your_stripe_secret_key_here
 ```
+
+### Required API key permissions
+
+The tool only reads data from Stripe. A standard secret key (`sk_...` / `rk_...`) already has full access and needs no extra setup. If you use a **restricted key**, grant at least these **Read** permissions (Dashboard → Developers → API keys → Restricted keys):
+
+| Stripe resource | Permission ID | Used for |
+|---|---|---|
+| Balance transactions | `balance_read` | Listing the period's transactions and fees |
+| Charges | `charge_read` | The expanded `source` of each balance transaction (customer, billing details, payment intent) |
+| Customers | `customer_read` | Email, address, tax exemption and VAT numbers (`tax_ids` included) |
+| Invoices | `invoice_read` | Billing address printed on the invoice, tax amounts, customer tax IDs — also covers invoice payments (`/v1/invoice_payments`), used to link a payment intent to its invoice |
+| Tax rates | `tax_rate_read` | Country of the VAT rate applied on the invoice |
+
+No Write permission is needed anywhere.
+
+### Running with Docker
+
+If you don't want to install Python and uv on the host (e.g. on an immutable distro), build the image once — it bundles Python 3.15 and uv from the official `ghcr.io/astral-sh/uv` image. All variants below pass the CLI arguments straight through after the image name, and mount the project directory as `/data` so that `.env`, the `.cache/` directory and the exported reports land on the host instead of inside the container. `podman` works identically in place of `docker`.
+
+| Way | Commands |
+|---|---|
+| Raw docker | `docker build -t lavender-report .` then `docker run --rm -it --env-file .env -v "$PWD:/data" -w /data lavender-report --country FR --year 2025 --month 5 --export csv` |
+| Compose (`compose.yaml`) | `docker compose build` then `docker compose run --rm lavender-report --country FR --year 2025 --month 5 --export csv` |
+| Make helpers | `make build` then `make report ARGS="--country FR --year 2025 --month 5 --export csv"` (default `docker`; `COMPOSE_BIN=podman` for podman) |
 
 ## Usage
 

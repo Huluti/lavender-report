@@ -14,7 +14,7 @@ jobs:
       # setup-uv publishes only full semver tags, no moving major tag
       - uses: astral-sh/setup-uv@v10.2.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
 
       - name: Install dependencies
         run: uv sync
