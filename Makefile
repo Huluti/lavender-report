@@ -31,7 +31,9 @@ IMAGE ?= lavender-report:latest
 # also used by the raw `run` target below via --user
 export UID := $(shell id -u)
 export GID := $(shell id -g)
-COMPOSE_FILES = -f compose.yaml $(wildcard compose.$(COMPOSE_BIN).yaml)
+# Each compose file needs its own -f flag; a bare second filename would be
+# parsed as a command.
+COMPOSE_FILES = $(foreach f,compose.yaml $(wildcard compose.$(COMPOSE_BIN).yaml),-f $(f))
 COMPOSE_CMD = $(COMPOSE_BIN) compose --env-file $(DOCKER_ENV_FILE) $(COMPOSE_FILES)
 ARGS ?=
 # Rootless podman maps container uids through a subordinate range, so --user
