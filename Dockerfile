@@ -1,7 +1,7 @@
 # LavenderReport: Python 3.15 + uv, from the official uv image.
 # Build:  docker build -t lavender-report .
 # Run:    docker run --rm -it --env-file .env -v "$PWD:/data" -w /data lavender-report --country FR
-FROM ghcr.io/astral-sh/uv:python3.15-bookworm-slim
+FROM ghcr.io/astral-sh/uv:python3.15-trixie-slim
 
 WORKDIR /app
 
